@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GT Partidos - Reproductor</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body,
+      html {
+        width: 100%;
+        height: 100%;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        -ms-user-select: none;
+      }
+
+      #player-container {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, rgba(148, 163, 184, 0.15), transparent 55%);
+      }
+
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #020617;
+      }
+
+      #overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(2, 6, 23, 0.72);
+        backdrop-filter: blur(6px);
+        transition: opacity 0.3s ease;
+        z-index: 2;
+        padding: 2rem;
+        text-align: center;
+      }
+
+      #overlay.oculto {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #mensaje {
+        position: absolute;
+        bottom: 2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(1rem, 3vw, 2rem);
+        padding: 0;
+        background: transparent;
+        border: none;
+        color: #f8fafc;
+        font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        z-index: 3;
+        transition: opacity 0.3s ease;
+      }
+
+      #mensaje.oculto {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .mensaje-branding {
+        display: flex;
+        align-items: center;
+        gap: clamp(0.5rem, 2vw, 1rem);
+        font-size: clamp(0.8rem, 1.3vw, 0.95rem);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: rgba(226, 232, 240, 0.85);
+      }
+
+      .mensaje-branding img {
+        height: clamp(36px, 7vw, 52px);
+        width: auto;
+        filter: drop-shadow(0 10px 24px rgba(15, 23, 42, 0.55));
+      }
+
+      #logo {
+        position: absolute;
+        top: 1.5rem;
+        left: 1.5rem;
+        width: 168px;
+        max-width: 34vw;
+        height: auto;
+        z-index: 4;
+        filter: drop-shadow(0 8px 20px rgba(15, 23, 42, 0.55));
+      }
+
+      #logo:focus {
+        outline: 3px solid rgba(94, 234, 212, 0.65);
+        outline-offset: 4px;
+      }
+
+      #logo.oculto {
+        display: none;
+      }
+
+      #infoCard {
+        position: absolute;
+        top: 50%;
+        left: clamp(1rem, 4vw, 3rem);
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: clamp(1.5rem, 4vw, 2.5rem);
+        padding: clamp(1.9rem, 5vw, 3rem);
+        width: min(600px, calc(100vw - 2rem));
+        border-radius: 28px;
+        background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.58));
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        box-shadow: 0 40px 90px rgba(15, 23, 42, 0.6);
+        color: #f8fafc;
+        z-index: 3;
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+
+      #infoCard.oculto {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-50%) translateY(24px);
+      }
+
+      #infoCard header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .info-flags {
+        display: flex;
+        align-items: center;
+        gap: clamp(1rem, 2.6vw, 1.8rem);
+      }
+
+      .info-flag {
+        width: clamp(96px, 16vw, 120px);
+        height: clamp(64px, 10vw, 80px);
+        object-fit: cover;
+        border-radius: 16px;
+        border: 2px solid rgba(241, 245, 249, 0.6);
+        background: rgba(15, 23, 42, 0.4);
+        box-shadow: 0 22px 38px rgba(2, 6, 23, 0.55);
+      }
+
+      #infoTitle {
+        font-size: clamp(2.1rem, 5vw, 2.9rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+
+      .info-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: clamp(1rem, 2.4vw, 1.4rem);
+        font-size: 1rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .info-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.5rem 1.4rem;
+        border-radius: 999px;
+        background: rgba(15, 118, 110, 0.3);
+        border: 1px solid rgba(94, 234, 212, 0.45);
+        color: #5eead4;
+        font-weight: 700;
+        transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+      }
+
+      .info-chip.live {
+        background: rgba(220, 38, 38, 0.25);
+        border-color: rgba(248, 113, 113, 0.5);
+        color: #fecaca;
+        box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.15);
+      }
+
+      .info-chip.live::before {
+        content: "";
+        display: inline-block;
+        width: 0.55rem;
+        height: 0.55rem;
+        border-radius: 50%;
+        background: #ef4444;
+        margin-right: 0.6rem;
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+        animation: pulso 1.6s ease-out infinite;
+      }
+
+      @keyframes pulso {
+        0% {
+          transform: scale(1);
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+        }
+        70% {
+          transform: scale(1.25);
+          box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+        }
+        100% {
+          transform: scale(1);
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+        }
+      }
+
+      #infoDetails {
+        color: rgba(226, 232, 240, 0.88);
+        font-weight: 600;
+      }
+
+      #infoActions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: clamp(0.9rem, 2.5vw, 1.4rem);
+      }
+
+      #infoActions button {
+        padding: 1.1rem 2.6rem;
+        border-radius: 999px;
+        border: 1px solid rgba(96, 165, 250, 0.4);
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.95), rgba(79, 70, 229, 0.95));
+        color: #f8fafc;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        cursor: pointer;
+        box-shadow: 0 22px 45px rgba(59, 130, 246, 0.35);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+
+      #infoActions button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 28px 60px rgba(59, 130, 246, 0.45);
+        background: linear-gradient(135deg, rgba(37, 99, 235, 1), rgba(99, 102, 241, 1));
+      }
+
+      @media (max-width: 768px) {
+        #infoCard {
+          position: static;
+          transform: none;
+          width: min(520px, 92vw);
+          margin: 1.5rem auto 0;
+        }
+
+        #player-container {
+          flex-direction: column;
+          justify-content: flex-start;
+          align-items: center;
+          padding-top: 1.5rem;
+        }
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.12/dist/hls.min.js" defer></script>
+    <script>
+      const API_URL = "https://script.google.com/macros/s/AKfycbyRh28uZvaJ4ckxkfCkKSJXj_ZEM0S9j62KRHDtmJD0QgV97OTqtz4O6Xq36x5cID_bSQ/exec";
+      const FLAG_CODE_MAP = {
+        guatemala: "gt",
+        panama: "pa",
+        mexico: "mx",
+        "costa rica": "cr",
+        honduras: "hn",
+        nicaragua: "ni",
+        belice: "bz",
+        "el salvador": "sv",
+        salvador: "sv",
+        canada: "ca",
+        jamaica: "jm",
+        "estados unidos": "us",
+        usa: "us",
+        "united states": "us",
+        españa: "es",
+        espana: "es",
+        spain: "es",
+        france: "fr",
+        francia: "fr",
+        germany: "de",
+        alemania: "de",
+        brazil: "br",
+        brasil: "br",
+        argentina: "ar",
+        chile: "cl",
+        peru: "pe",
+        colombia: "co",
+        uruguay: "uy",
+        paraguay: "py",
+        bolivia: "bo",
+        venezuela: "ve"
+      };
+
+      let videoElement;
+      let overlayElement;
+      let infoCardElement;
+      let flagAElement;
+      let flagBElement;
+      let infoTitleElement;
+      let infoStatusElement;
+      let infoDetailsElement;
+      let watchNowButtonElement;
+      let hlsInstance = null;
+      let currentEvent = null;
+      let infoCardHideTimeout = null;
+
+      function normalizarTexto(texto) {
+        return texto
+          ? texto
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .trim()
+          : "";
+      }
+
+      function obtenerIniciales(nombre) {
+        if (!nombre) {
+          return "";
+        }
+        return nombre
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((parte) => parte[0].toUpperCase())
+          .join("");
+      }
+
+      function crearPlaceholderFlag(nombre) {
+        const initials = obtenerIniciales(nombre) || "?";
+        return `https://via.placeholder.com/96x64/1e293b/ffffff?text=${encodeURIComponent(initials)}`;
+      }
+
+      function obtenerFlagUrl(nombre) {
+        const codigo = FLAG_CODE_MAP[normalizarTexto(nombre)];
+        return codigo ? `https://flagcdn.com/${codigo}.svg` : null;
+      }
+
+      function asignarBandera(elemento, nombre) {
+        if (!elemento) return;
+        const url = obtenerFlagUrl(nombre);
+        if (url) {
+          elemento.src = url;
+          elemento.alt = `Bandera de ${nombre}`;
+        } else {
+          elemento.src = crearPlaceholderFlag(nombre);
+          elemento.alt = nombre ? `Representación de ${nombre}` : "Equipo";
+        }
+      }
+
+      function extraerEquipos(nombrePartido) {
+        if (!nombrePartido) {
+          return [];
+        }
+        const partes = nombrePartido
+          .split(/vs\.?|contra|\-|–|—/i)
+          .map((parte) => parte.trim())
+          .filter(Boolean);
+        return partes.slice(0, 2);
+      }
+
+      async function obtenerEventoConUrl() {
+        const respuesta = await fetch(API_URL, { cache: "no-store" });
+        if (!respuesta.ok) {
+          throw new Error("No se pudo contactar con la API");
+        }
+        const datos = await respuesta.json();
+        if (!Array.isArray(datos?.data)) {
+          throw new Error("El formato de la API no es válido");
+        }
+
+        const rawJson = datos.data.map((item) => item?.json_puro ?? "").join("");
+
+        let configuracion;
+        try {
+          configuracion = JSON.parse(rawJson);
+        } catch (error) {
+          console.error("JSON recibido inválido", rawJson, error);
+          throw new Error("No se pudo interpretar la configuración de la API");
+        }
+
+        const eventos = Array.isArray(configuracion?.customEvents)
+          ? configuracion.customEvents
+          : [];
+        const eventoPrincipal = eventos[0] ?? null;
+
+        const primeraUrl = eventos
+          .flatMap((evento) => evento?.sources ?? [])
+          .map((fuente) => fuente?.url)
+          .find((url) => typeof url === "string" && url.trim().length > 0);
+
+        if (!primeraUrl) {
+          throw new Error("No se encontró una URL de transmisión en la respuesta");
+        }
+
+        return { streamUrl: primeraUrl, event: eventoPrincipal };
+      }
+
+      function mostrarOverlay() {
+        overlayElement?.classList.remove("oculto");
+      }
+
+      function ocultarOverlay() {
+        overlayElement?.classList.add("oculto");
+      }
+
+      function cancelarOcultarInfoCard() {
+        if (infoCardHideTimeout) {
+          clearTimeout(infoCardHideTimeout);
+          infoCardHideTimeout = null;
+        }
+      }
+
+      function programarOcultarInfoCard(delay = 5000) {
+        cancelarOcultarInfoCard();
+        infoCardHideTimeout = window.setTimeout(() => {
+          infoCardElement?.classList.add("oculto");
+          infoCardHideTimeout = null;
+        }, delay);
+      }
+
+      function mostrarInfoCard({ autoHide = false } = {}) {
+        if (!infoCardElement) return;
+        infoCardElement.classList.remove("oculto");
+        if (autoHide) {
+          programarOcultarInfoCard();
+        } else {
+          cancelarOcultarInfoCard();
+        }
+      }
+
+      function ocultarInfoCard() {
+        if (!infoCardElement) return;
+        infoCardElement.classList.add("oculto");
+        cancelarOcultarInfoCard();
+      }
+
+      function manejarInteraccionUsuario(evento) {
+        if (!infoCardElement) {
+          cancelarOcultarInfoCard();
+          return;
+        }
+
+        if (!infoCardElement.classList.contains("oculto")) {
+          return;
+        }
+
+        if (evento.type === "keydown") {
+          const tecla = evento.key;
+          if (!tecla || !tecla.startsWith("Arrow")) {
+            return;
+          }
+        }
+
+        mostrarInfoCard({ autoHide: true });
+      }
+
+      function formatearHora(fecha, hora) {
+        if (!hora) {
+          return "";
+        }
+        try {
+          const base = fecha ?? new Date().toISOString().slice(0, 10);
+          const iso = `${base}T${hora}`;
+          const formatter = new Intl.DateTimeFormat("es-ES", {
+            hour: "numeric",
+            minute: "numeric",
+            hour12: true,
+          });
+          return formatter.format(new Date(iso)).replace(/\./g, ".").toUpperCase();
+        } catch (_) {
+          return hora.toUpperCase();
+        }
+      }
+
+      function esEnVivo(evento) {
+        if (!evento) return false;
+
+        const fecha = evento.date ?? new Date().toISOString().slice(0, 10);
+        const horaReferencia = "19:00:00";
+        try {
+          const [year, month, day] = fecha.split("-").map(Number);
+          const [hours, minutes, seconds] = horaReferencia.split(":").map(Number);
+          const referencia = new Date(year, month - 1, day, hours, minutes, seconds);
+          const ahora = new Date();
+          return ahora >= referencia;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function renderizarInformacionEvento(evento) {
+        if (!infoCardElement || !evento) {
+          infoCardElement?.classList.add("oculto");
+          return;
+        }
+
+        currentEvent = evento;
+        mostrarInfoCard();
+
+        const equipos = extraerEquipos(evento.matchName);
+        const equipoLocal = equipos[0] ?? evento.matchName ?? "Equipo A";
+        const equipoVisita = equipos[1] ?? "Equipo B";
+
+        asignarBandera(flagAElement, equipoLocal);
+        asignarBandera(flagBElement, equipoVisita);
+
+        infoTitleElement.textContent = evento.matchName ?? "Partido destacado";
+
+        const enVivo = esEnVivo(evento);
+        infoStatusElement.textContent = enVivo ? "EN VIVO" : (evento.status ?? "PRÓXIMAMENTE").toUpperCase();
+        infoStatusElement.classList.toggle("live", enVivo);
+
+        const detalles = [
+          formatearHora(evento.date, evento.hour),
+          evento.competition,
+          evento.country,
+        ]
+          .filter(Boolean)
+          .join(" | ");
+
+        infoDetailsElement.textContent =
+          detalles || "Horario y sede por confirmar";
+      }
+
+      function actualizarEstadoEnVivo() {
+        if (!currentEvent) return;
+        const enVivo = esEnVivo(currentEvent);
+        if (infoStatusElement) {
+          infoStatusElement.textContent = enVivo ? "EN VIVO" : (currentEvent.status ?? "PRÓXIMAMENTE").toUpperCase();
+          infoStatusElement.classList.toggle("live", enVivo);
+        }
+      }
+
+      function iniciarReproduccion() {
+        if (!videoElement) return Promise.resolve();
+
+        videoElement.muted = false;
+        videoElement.volume = 1;
+
+        return videoElement
+          .play()
+          .then(() => {
+            ocultarOverlay();
+            programarOcultarInfoCard();
+          })
+          .catch((error) => {
+            console.warn("Reproducción bloqueada", error);
+            mostrarOverlay();
+            throw error;
+          });
+      }
+
+      function reproducir(streamUrl) {
+        if (!videoElement) return;
+
+        if (hlsInstance) {
+          hlsInstance.destroy();
+          hlsInstance = null;
+        }
+
+        if (videoElement.canPlayType("application/vnd.apple.mpegurl")) {
+          videoElement.src = streamUrl;
+          videoElement.addEventListener(
+            "loadedmetadata",
+            () => {
+              iniciarReproduccion().catch(() => {});
+            },
+            { once: true }
+          );
+        } else if (window.Hls?.isSupported()) {
+          hlsInstance = new Hls();
+          hlsInstance.loadSource(streamUrl);
+          hlsInstance.attachMedia(videoElement);
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+            iniciarReproduccion().catch(() => {});
+          });
+        } else {
+          mostrarOverlay();
+        }
+      }
+
+      async function inicializar() {
+        videoElement = document.getElementById("player");
+        overlayElement = document.getElementById("overlay");
+        infoCardElement = document.getElementById("infoCard");
+        flagAElement = document.getElementById("flagA");
+        flagBElement = document.getElementById("flagB");
+        infoTitleElement = document.getElementById("infoTitle");
+        infoStatusElement = document.getElementById("infoStatus");
+        infoDetailsElement = document.getElementById("infoDetails");
+        watchNowButtonElement = document.getElementById("watchNowButton");
+
+        watchNowButtonElement?.addEventListener("click", () => {
+          iniciarReproduccion().catch(() => {});
+        });
+
+        document.addEventListener("pointerdown", manejarInteraccionUsuario, { passive: true });
+        document.addEventListener("keydown", manejarInteraccionUsuario);
+
+        mostrarOverlay();
+
+        try {
+          const { streamUrl, event } = await obtenerEventoConUrl();
+          renderizarInformacionEvento(event);
+          reproducir(streamUrl);
+          actualizarEstadoEnVivo();
+          setInterval(actualizarEstadoEnVivo, 60 * 1000);
+          requestAnimationFrame(() => watchNowButtonElement?.focus());
+        } catch (error) {
+          console.error(error);
+          mostrarOverlay();
+        }
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        inicializar();
+        requestAnimationFrame(() => watchNowButtonElement?.focus());
+      });
+    </script>
+  </head>
+  <body>
+    <div id="player-container">
+      <img
+        id="logo"
+        src="https://i.imgur.com/upd1Sv6.png"
+        alt="GT Partidos"
+        loading="lazy"
+      />
+      <aside id="infoCard" class="oculto" aria-live="polite">
+        <div class="info-flags">
+          <img id="flagA" class="info-flag" src="" alt="" loading="lazy" />
+          <img id="flagB" class="info-flag" src="" alt="" loading="lazy" />
+        </div>
+        <h1 id="infoTitle">Partido destacado</h1>
+        <div class="info-meta">
+          <span id="infoStatus" class="info-chip">PRÓXIMAMENTE</span>
+          <span id="infoDetails">00:00 | Competencia por definir | Sede por definir</span>
+        </div>
+        <div id="infoActions">
+          <button id="watchNowButton" type="button" class="primary">Ver ahora</button>
+        </div>
+      </aside>
+      <video id="player" controls autoplay playsinline></video>
+      <div id="overlay" role="status" aria-live="polite"></div>
+      <div id="mensaje">
+        <div class="mensaje-branding">
+          <span>Transmisión gracias a</span>
+          <img src="https://i.imgur.com/ePGm83c.png" alt="Patrocinador de la transmisión" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+
+
